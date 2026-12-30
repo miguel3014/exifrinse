@@ -484,7 +484,9 @@ mod tests {
                 events,
                 ..Default::default()
             };
-            let _ = ctx.run_ui(input, |ui| show(&mut app, ui));
+            let mut output = ctx.run_ui(input, |ui| show(&mut app, ui));
+            // egui insists on it when nothing is painted.
+            output.textures_delta.clear();
             Popup::is_any_open(&ctx)
         };
         let press = |pos, pressed| Event::PointerButton {
