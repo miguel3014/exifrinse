@@ -58,10 +58,10 @@ impl eframe::App for App {
         false
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.receive(ctx);
-        let dropped = ctx.input(|i| i.raw.dropped_files.clone());
-        self.add(dropped.into_iter().filter_map(|file| file.path));
-        view::show(self, ctx);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.receive(ui.ctx());
+        let dropped = ui.input(|i| i.raw.dropped_files.clone());
+        self.add(dropped.iter().map(|file| file.path().to_owned()));
+        view::show(self, ui);
     }
 }

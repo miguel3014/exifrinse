@@ -1,9 +1,9 @@
 //! What the window shows.
 
 use eframe::egui::{
-    self, pos2, vec2, Align, Align2, Area, CentralPanel, Context, Frame, Id, Image, Key, Label,
-    Layout, Margin, Order, Rect, Response, RichText, ScrollArea, Sense, Spinner, Stroke,
-    StrokeKind, ThemePreference, TopBottomPanel, Ui,
+    self, pos2, vec2, Align, Align2, CentralPanel, Frame, Image, Label, Layout, Margin, Panel,
+    Popup, PopupCloseBehavior, Rect, RectAlign, Response, RichText, ScrollArea, Sense, Spinner,
+    Stroke, StrokeKind, ThemePreference, Ui,
 };
 use egui_phosphor::regular as icons;
 use exifrinse::FindingKind;
@@ -22,22 +22,22 @@ enum Action {
     Toggle(u64),
 }
 
-pub fn show(app: &mut App, ctx: &Context) {
+pub fn show(app: &mut App, ui: &mut Ui) {
     let t = app.settings.strings();
-    let c = colors(ctx);
+    let c = colors(ui.ctx());
     let side = Margin::symmetric(20, 14);
     let panel = Frame::new().fill(c.background).inner_margin(side);
-    let dragging = ctx.input(|i| !i.raw.hovered_files.is_empty());
+    let dragging = ui.input(|i| !i.raw.hovered_files.is_empty());
 
-    TopBottomPanel::top("header")
+    Panel::top("header")
         .frame(panel)
         .show_separator_line(false)
-        .show(ctx, |ui| header(app, ui));
+        .show(ui, |ui| header(app, ui));
     if !app.items.is_empty() {
-        TopBottomPanel::bottom("footer")
+        Panel::bottom("footer")
             .frame(Frame::new().fill(c.surface).inner_margin(side))
             .show_separator_line(false)
-            .show(ctx, |ui| footer(app, ui));
+            .show(ui, |ui| footer(app, ui));
     }
     let margin = Margin {
         left: 20,
@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ctx: &Context) {
     };
     CentralPanel::default()
         .frame(panel.inner_margin(margin))
-        .show(ctx, |ui| {
+        .show(ui, |ui| {
             if app.items.is_empty() {
                 drop_zone(app, ui, dragging);
             } else {
@@ -77,7 +77,7 @@ fn header(app: &mut App, ui: &mut Ui) {
         ui.label(RichText::new("ExifRinse").font(theme::semibold(18.0)));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let gear = icon_button(ui, icons::GEAR_SIX, t.settings, true);
-            settings_menu(app, ui, &gear);
+            settings_menu(app, &gear);
             if app.items.is_empty() {
                 return;
             }
@@ -92,54 +92,43 @@ fn header(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn settings_menu(app: &mut App, ui: &mut Ui, gear: &Response) {
-    let id = Id::new("settings");
-    if gear.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(id));
-    }
-    if !ui.memory(|m| m.is_popup_open(id)) {
-        return;
-    }
+fn settings_menu(app: &mut App, gear: &Response) {
     let t = app.settings.strings();
-    let c = colors(ui.ctx());
-    let menu = Area::new(id)
-        .order(Order::Foreground)
-        .pivot(Align2::RIGHT_TOP)
-        .fixed_pos(gear.rect.right_bottom() + vec2(0.0, 6.0))
-        .show(ui.ctx(), |ui| {
-            Frame::popup(ui.style()).inner_margin(12).show(ui, |ui| {
-                ui.set_width(236.0);
-                ui.label(muted(c, t.theme, 12.5));
-                let themes = [
-                    (ThemePreference::System, t.system),
-                    (ThemePreference::Light, t.light),
-                    (ThemePreference::Dark, t.dark),
-                ];
-                if let Some(chosen) = segments(ui, &themes, app.settings.theme) {
-                    app.settings.theme = chosen;
-                    theme::choose(ui.ctx(), chosen);
+    let c = colors(&gear.ctx);
+    let frame = Frame::popup(&gear.ctx.style_of(gear.ctx.theme())).inner_margin(12);
+    Popup::from_toggle_button_response(gear)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .align(RectAlign::BOTTOM_END)
+        .align_alternatives(&[])
+        .gap(6.0)
+        .frame(frame)
+        .show(|ui| {
+            ui.set_width(236.0);
+            ui.label(muted(c, t.theme, 12.5));
+            let themes = [
+                (ThemePreference::System, t.system),
+                (ThemePreference::Light, t.light),
+                (ThemePreference::Dark, t.dark),
+            ];
+            if let Some(chosen) = segments(ui, &themes, app.settings.theme) {
+                app.settings.theme = chosen;
+                theme::choose(ui.ctx(), chosen);
+            }
+            ui.add_space(8.0);
+            ui.label(muted(c, t.language, 12.5));
+            ui.spacing_mut().item_spacing.y = 1.0;
+            let automatic = format!("{} ({})", t.system, Language::of_system().name());
+            let languages = Language::ALL.map(|l| (Some(l), l.name()));
+            for (language, name) in std::iter::once((None, automatic.as_str())).chain(languages) {
+                if option(ui, name, app.settings.language == language).clicked() {
+                    app.settings.language = language;
                 }
-                ui.add_space(8.0);
-                ui.label(muted(c, t.language, 12.5));
-                ui.spacing_mut().item_spacing.y = 1.0;
-                let automatic = format!("{} ({})", t.system, Language::of_system().name());
-                let languages = Language::ALL.map(|l| (Some(l), l.name()));
-                for (language, name) in std::iter::once((None, automatic.as_str())).chain(languages)
-                {
-                    if option(ui, name, app.settings.language == language).clicked() {
-                        app.settings.language = language;
-                    }
-                }
-                ui.add_space(10.0);
-                ui.label(muted(c, format!("ExifRinse {VERSION}"), 12.5));
-                let author = RichText::new(fill(t.created_by, AUTHOR)).font(theme::text(12.5));
-                ui.hyperlink_to(author.color(c.text), env!("CARGO_PKG_REPOSITORY"));
-            });
+            }
+            ui.add_space(10.0);
+            ui.label(muted(c, format!("ExifRinse {VERSION}"), 12.5));
+            let author = RichText::new(fill(t.created_by, AUTHOR)).font(theme::text(12.5));
+            ui.hyperlink_to(author.color(c.text), env!("CARGO_PKG_REPOSITORY"));
         });
-    let outside = menu.response.clicked_elsewhere() && gear.clicked_elsewhere();
-    if outside || ui.input(|i| i.key_pressed(Key::Escape)) {
-        ui.memory_mut(|m| m.close_popup());
-    }
 }
 
 fn drop_zone(app: &mut App, ui: &mut Ui, dragging: bool) {
@@ -148,7 +137,7 @@ fn drop_zone(app: &mut App, ui: &mut Ui, dragging: bool) {
     let rect = ui.available_rect_before_wrap();
     let glow = ui
         .ctx()
-        .animate_bool_responsive(ui.id().with("drop"), dragging);
+        .animate_bool_responsive(ui.scope_id().with("drop"), dragging);
     let line = c.line_strong.lerp_to_gamma(c.text, glow);
     ui.painter().rect_filled(rect, 16, c.surface);
     dashed_frame(ui, rect.shrink(1.0), 16.0, line);
@@ -437,7 +426,7 @@ fn progress(ui: &mut Ui, value: f32) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 3.0), Sense::hover());
     let value = ui
         .ctx()
-        .animate_value_with_time(ui.id().with("progress"), value, 0.2);
+        .animate_value_with_time(ui.scope_id().with("progress"), value, 0.2);
     let done = Rect::from_min_size(rect.min, vec2(rect.width() * value, rect.height()));
     ui.painter().rect_filled(rect, 2, c.raised);
     ui.painter().rect_filled(done, 2, c.primary);
@@ -467,4 +456,58 @@ fn muted(c: &Palette, text: impl Into<String>, size: f32) -> RichText {
 
 fn line(text: RichText) -> Label {
     Label::new(text).wrap_mode(egui::TextWrapMode::Extend)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Settings;
+    use eframe::egui::{ColorImage, Context, Event, PointerButton, Pos2, RawInput, TextureOptions};
+
+    const GEAR: Pos2 = pos2(866.0, 32.0);
+    const FOOTER: Pos2 = pos2(300.0, 640.0);
+    const LANGUAGE: Pos2 = pos2(700.0, 236.0);
+
+    #[test]
+    fn the_menu_opens_and_closes_with_the_mouse() {
+        let ctx = Context::default();
+        theme::install(&ctx);
+        let logo = ColorImage::filled([1, 1], egui::Color32::WHITE);
+        let logo = ctx.load_texture("logo", logo, TextureOptions::LINEAR);
+        let mut app = App::new(&ctx, logo, Settings::load(None));
+        let mut time = 0.0;
+        let mut frame = |events: Vec<Event>| {
+            time += 0.1;
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 660.0))),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| show(&mut app, ui));
+            // egui insists on it when nothing is painted.
+            output.textures_delta.clear();
+            Popup::is_any_open(&ctx)
+        };
+        let press = |pos, pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let mut click = |pos| {
+            frame(vec![Event::PointerMoved(pos)]);
+            frame(vec![press(pos, true)]);
+            frame(vec![press(pos, false)]);
+            frame(vec![])
+        };
+
+        for _ in 0..3 {
+            assert!(click(GEAR), "the gear did not open the menu");
+            assert!(!click(GEAR), "the gear did not close the menu");
+        }
+        assert!(click(GEAR));
+        assert!(click(LANGUAGE), "choosing a language closed the menu");
+        assert!(!click(FOOTER), "a click outside did not close the menu");
+    }
 }

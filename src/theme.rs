@@ -139,7 +139,10 @@ fn fonts() -> FontDefinitions {
         .families
         .insert(FontFamily::Name("semibold".into()), semibold);
 
-    let icons = egui_phosphor::Variant::Regular.font_data();
+    // Icons are drawn on their own, so they do not need the shift that aligns them with text.
+    let icons = egui_phosphor::Variant::Regular
+        .font_data()
+        .tweak(FontTweak::default());
     fonts.font_data.insert("phosphor".into(), Arc::new(icons));
     fonts
         .families

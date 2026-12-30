@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use exifrinse::{analyze, clean, save, thumbnail, FindingKind, Format, Note};
+use exifrinse::{analyze, clean, save, thumbnail, Detail, Error, FindingKind, Format, Note};
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 
 const SECRETS: [&str; 6] = [
@@ -285,4 +285,54 @@ fn preview_is_square_and_already_turned() {
     let preview = thumbnail(&dirty_jpeg(6), 8).unwrap();
     assert_eq!((preview.width, preview.height), (16, 24));
     assert_eq!(preview.image.dimensions(), (8, 8));
+}
+
+#[test]
+fn a_tiny_file_cannot_claim_a_huge_picture() {
+    let mut bomb = encoded(ImageFormat::Jpeg);
+    let frame = bomb.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    bomb[frame + 5..frame + 9].copy_from_slice(&[0xFF, 0xDC, 0xFF, 0xDC]);
+    assert!(matches!(thumbnail(&bomb, 8), Err(Error::Decode(_))));
+    assert!(matches!(clean(&bomb), Err(Error::Decode(_))));
+}
+
+#[test]
+fn hostile_names_stay_short() {
+    let png = encoded(ImageFormat::Png);
+    let with = |chunks: Vec<u8>| [&png[..33], &chunks, &png[33..]].concat();
+    let long_key = with(png_chunk(b"tEXt", &[b'A'; 100_000]));
+    let many = (0..2_000u32).flat_map(|n| {
+        let letter = |place: u32| b'a' + (n / 26u32.pow(place) % 26) as u8;
+        png_chunk(&[letter(0), letter(1), letter(2), b'x'], b"")
+    });
+    for dirty in [long_key, with(many.collect())] {
+        for finding in analyze(&dirty).unwrap().findings {
+            if let Detail::Text(text) = finding.detail {
+                assert!(text.chars().count() < 300, "{} characters", text.len());
+            }
+        }
+        assert!(kinds(&clean(&dirty).unwrap().data).is_empty());
+    }
+}
+
+#[test]
+fn drawing_blocks_cannot_carry_hidden_data() {
+    let secret = b"SECRET-TRACKING-ID";
+    let hidden = |data: &[u8]| data.windows(secret.len()).any(|w| w == secret);
+
+    let gif = encoded(ImageFormat::Gif);
+    let table = 13 + (3 << ((gif[10] & 7) + 1)) * usize::from(gif[10] >> 7);
+    let mut control = vec![0x21, 0xF9, 4, 0, 0, 0, 0, secret.len() as u8];
+    control.extend(secret);
+    control.push(0);
+    let gif = [&gif[..table], &control, &gif[table..]].concat();
+
+    let png = encoded(ImageFormat::Png);
+    let png = [&png[..33], &png_chunk(b"gAMA", secret), &png[33..]].concat();
+
+    for dirty in [gif, png] {
+        assert!(hidden(&dirty));
+        assert!(!hidden(&clean(&dirty).unwrap().data));
+        assert!(kinds(&dirty).contains(&FindingKind::Other));
+    }
 }

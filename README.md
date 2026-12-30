@@ -29,7 +29,7 @@ Many tools that remove it ask you to upload your photos to a website, or need th
 - **Clear.** It shows what each photo carries before you clean it.
 - **Careful.** It writes new copies and never touches the originals.
 - **Faithful.** Pixels stay identical whenever possible, and photos do not end up sideways or with odd colors.
-- **Light.** One program of about 8 MB. No browser inside.
+- **Light.** One program of about 11 MB. No browser inside.
 
 ## What it removes
 
@@ -54,7 +54,7 @@ It works with **JPEG, PNG, WebP and GIF**, including animations.
 > [!NOTE]
 > The program is not signed yet, so Windows may show "Windows protected your PC". Compare the file with `SHA256SUMS.txt` from the release, then choose **More info → Run anyway**.
 
-**From source**, with [Rust](https://rustup.rs) 1.85 or newer:
+**From source**, with [Rust](https://rustup.rs) 1.95 or newer:
 
 ```bash
 git clone https://github.com/miguel3014/exifrinse

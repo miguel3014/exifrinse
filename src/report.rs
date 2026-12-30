@@ -37,6 +37,9 @@ pub enum Detail {
     Bytes(usize),
 }
 
+/// Longest text taken from a file. Hostile files carry names of many megabytes.
+const MAX_TEXT: usize = 120;
+
 /// Text that generators leave in XMP, C2PA, EXIF or PNG text blocks.
 const AI_MARKS: [&str; 12] = [
     "trainedAlgorithmicMedia",
@@ -66,12 +69,15 @@ pub(crate) fn findings(blocks: &[Block]) -> Vec<Finding> {
             Kind::Iptc => (FindingKind::Iptc, size),
             Kind::Icc => (FindingKind::ColorProfile, size),
             Kind::C2pa => (FindingKind::ContentCredentials, size),
-            Kind::Comment => (FindingKind::Comment, preview(&block.payload)),
-            Kind::Text => (FindingKind::Text, Detail::Text(block.name.clone())),
+            Kind::Comment => (
+                FindingKind::Comment,
+                text(&String::from_utf8_lossy(&block.payload)),
+            ),
+            Kind::Text => (FindingKind::Text, text(&block.name)),
             Kind::Modified => (FindingKind::Date, modified(&block.payload)),
             Kind::Thumbnail => (FindingKind::Thumbnail, size),
             Kind::Trailing => (FindingKind::TrailingData, size),
-            Kind::Other => (FindingKind::Other, Detail::Text(block.name.clone())),
+            Kind::Other => (FindingKind::Other, text(&block.name)),
         };
         add(&mut list, kind, detail);
     }
@@ -96,7 +102,7 @@ fn add(list: &mut Vec<Finding>, kind: FindingKind, detail: Detail) {
     if let (true, Detail::Text(names), Detail::Text(name)) =
         (lists_names, &mut found.detail, detail)
     {
-        if !names.split(", ").any(|known| known == name) {
+        if names.len() < MAX_TEXT && !names.split(", ").any(|known| known == name) {
             names.push_str(", ");
             names.push_str(&name);
         }
@@ -173,14 +179,10 @@ fn coordinate(data: &Exif, value: Tag, reference: Tag) -> Option<f64> {
 }
 
 fn text(value: &str) -> Detail {
-    Detail::Text(value.into())
-}
-
-fn preview(payload: &[u8]) -> Detail {
-    let printable = String::from_utf8_lossy(payload)
+    let printable = value
         .chars()
         .filter(|c| !c.is_control() && *c != char::REPLACEMENT_CHARACTER)
-        .take(60)
+        .take(MAX_TEXT)
         .collect();
     Detail::Text(printable)
 }

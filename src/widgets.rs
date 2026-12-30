@@ -1,8 +1,8 @@
 //! Small controls painted by hand so that they share one look.
 
 use eframe::egui::{
-    self, pos2, vec2, Align2, Color32, FontId, Rect, Response, Sense, Shape, Stroke, StrokeKind,
-    Ui, WidgetInfo, WidgetType,
+    self, pos2, vec2, Align2, Color32, FontId, Rect, Response, Role, Sense, Shape, Stroke,
+    StrokeKind, Ui, WidgetInfo,
 };
 
 use crate::theme::{self, colors, Palette};
@@ -76,7 +76,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         response.mark_changed();
     }
     let state = *on;
-    response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, state, label));
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, state, label));
 
     let t = ui.ctx().animate_bool_responsive(response.id, state);
     let track = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(34.0, 20.0));
@@ -103,7 +103,7 @@ pub fn chip(ui: &mut Ui, icon: &str, label: &str, color: Color32) -> Response {
     let font = theme::text(12.5);
     let size = vec2(8.0 + 14.0 + 5.0 + width(ui, label, &font) + 9.0, 24.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, label));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label));
     let painter = ui.painter();
     painter.rect_filled(rect, 6, c.raised);
     let y = rect.center().y;
@@ -161,7 +161,7 @@ fn sense(enabled: bool) -> Sense {
 }
 
 fn describe(response: &Response, enabled: bool, name: &str) {
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, name));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
 }
 
 fn paint(c: &Palette, look: Look, response: &Response, enabled: bool) -> (Color32, Color32) {
@@ -197,7 +197,7 @@ pub fn option(ui: &mut Ui, label: &str, selected: bool) -> Response {
     let c = colors(ui.ctx());
     let size = vec2(ui.available_width(), 30.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, selected, label));
+    response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, selected, label));
     let painter = ui.painter();
     if response.hovered() {
         painter.rect_filled(rect, 7, c.raised);
@@ -237,10 +237,9 @@ pub fn segments<T: Copy + PartialEq>(ui: &mut Ui, options: &[(T, &str)], selecte
     for (i, (value, label)) in options.iter().enumerate() {
         let min = pos2(track.left() + width * i as f32, track.top());
         let rect = Rect::from_min_size(min, vec2(width, track.height())).shrink(3.0);
-        let response = ui.interact(rect, ui.id().with(("segment", i)), Sense::click());
+        let response = ui.interact(rect, ui.scope_id().with(("segment", i)), Sense::click());
         let active = *value == selected;
-        response
-            .widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, active, *label));
+        response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, active, *label));
         if active {
             ui.painter().rect_filled(rect, 7, c.surface);
             let line = Stroke::new(1.0_f32, c.line_strong.gamma_multiply(0.6));

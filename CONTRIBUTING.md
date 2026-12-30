@@ -4,7 +4,7 @@ Thanks for your help! Bug reports, translations and code are all welcome.
 
 ## Set up
 
-You need [Rust](https://rustup.rs) 1.85 or newer. On Windows, also the Visual Studio C++ Build Tools.
+You need [Rust](https://rustup.rs) 1.95 or newer. On Windows, also the Visual Studio C++ Build Tools.
 
 ```bash
 cargo run              # open the app

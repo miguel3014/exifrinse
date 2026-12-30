@@ -178,8 +178,10 @@ fn is_image(path: &Path) -> bool {
 #[cfg(windows)]
 pub fn show_in_folder(path: &Path) {
     use std::os::windows::process::CommandExt;
+    // With its full path, so that a fake explorer.exe next to this program never runs.
+    let windows = std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into());
     // Explorer needs the quotes around the path only, not around the whole argument.
-    let _ = std::process::Command::new("explorer")
+    let _ = std::process::Command::new(Path::new(&windows).join("explorer.exe"))
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn();
 }
