@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.0.1] - 2026-12-30
 
 ### Security
 - A tiny image that claims a huge size no longer uses up the memory and the processor.
@@ -28,4 +28,5 @@ First public release.
 - English, Spanish, Portuguese, French, German and Italian.
 - Windows installer that needs no administrator rights.
 
+[1.0.1]: https://github.com/miguel3014/exifrinse/releases/tag/v1.0.1
 [1.0.0]: https://github.com/miguel3014/exifrinse/releases/tag/v1.0.0
