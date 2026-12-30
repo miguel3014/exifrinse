@@ -1,5 +1,6 @@
 //! Reads and writes images away from the window, so that it never freezes.
 
+use std::io::ErrorKind;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -10,6 +11,8 @@ use exifrinse::{analyze, clean, save, thumbnail, Error, Finding, Note};
 
 /// Twice the size on screen, to stay sharp on high-density displays.
 const THUMBNAIL_SIDE: u32 = 128;
+/// Anything can be dropped on the window, such as a video that does not fit in memory.
+const MAX_FILE: u64 = 1 << 30;
 
 pub enum Job {
     Analyze(PathBuf),
@@ -101,5 +104,9 @@ fn run(job: Job, emit: &dyn Fn(Event)) -> Result<(), Error> {
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, Error> {
+    let size = std::fs::metadata(path).map_err(Error::Read)?.len();
+    if size > MAX_FILE {
+        return Err(Error::Read(ErrorKind::FileTooLarge.into()));
+    }
     std::fs::read(path).map_err(Error::Read)
 }

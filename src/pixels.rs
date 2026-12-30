@@ -9,6 +9,9 @@ use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 use crate::{Block, Error, Format, Kind, Note, Stripped};
 
 const JPEG_QUALITY: u8 = 95;
+/// Memory for one decoded picture, about 350 megapixels. A file of a few bytes can
+/// claim to be much larger and exhaust the computer.
+const MAX_DECODED: u64 = 1 << 30;
 /// Largest per-channel difference that nobody can see.
 const SAME_COLOR: u8 = 2;
 
@@ -49,7 +52,13 @@ pub(crate) fn thumbnail(data: &[u8], stripped: &Stripped, side: u32) -> Result<P
 }
 
 pub(crate) fn decode(data: &[u8]) -> Result<DynamicImage, Error> {
-    let decoder = reader(data)?.into_decoder().map_err(decoding)?;
+    load(reader(data)?.into_decoder().map_err(decoding)?)
+}
+
+fn load(decoder: impl ImageDecoder) -> Result<DynamicImage, Error> {
+    if decoder.total_bytes() > MAX_DECODED {
+        return Err(Error::Decode("the picture is too large".into()));
+    }
     DynamicImage::from_decoder(decoder).map_err(decoding)
 }
 
@@ -83,7 +92,7 @@ pub(crate) fn bake(data: &[u8], format: Format, stripped: &Stripped) -> Result<B
         return Ok(baked);
     }
 
-    let mut image = DynamicImage::from_decoder(decoder).map_err(decoding)?;
+    let mut image = load(decoder)?;
     if rotate {
         image.apply_orientation(orientation);
         baked.notes.push(Note::Rotated);

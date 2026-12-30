@@ -25,7 +25,7 @@ pub(crate) fn strip(data: &[u8]) -> Result<Stripped, Error> {
             .ok_or(Error::Damaged)?;
         let payload = &data[i + 8..end - 4];
 
-        if KEEP.contains(&&name) {
+        if KEEP.contains(&&name) && has_valid_size(&name, length) {
             animated |= &name == b"acTL";
             out.extend_from_slice(&data[i..end]);
         } else if let Some(block) = classify(&name, payload) {
@@ -45,6 +45,21 @@ pub(crate) fn strip(data: &[u8]) -> Result<Stripped, Error> {
         removed,
         animated,
     })
+}
+
+/// The decoder ignores small chunks of a wrong size, so they could hide data.
+fn has_valid_size(name: &[u8; 4], length: usize) -> bool {
+    match name {
+        b"tRNS" => length <= 256,
+        b"sBIT" => length <= 4,
+        b"gAMA" | b"cICP" => length == 4,
+        b"cHRM" => length == 32,
+        b"sRGB" => length == 1,
+        b"acTL" => length == 8,
+        b"fcTL" => length == 26,
+        b"IEND" => length == 0,
+        _ => true,
+    }
 }
 
 fn classify(name: &[u8; 4], payload: &[u8]) -> Option<Block> {

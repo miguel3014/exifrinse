@@ -1,3 +1,5 @@
 # The program must open on PCs without the Visual C++ runtime installed.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+# Windows libraries load from System32 only (0x800): a fake one placed next to the
+# program, for example in Downloads, is ignored.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

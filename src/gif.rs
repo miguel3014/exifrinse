@@ -28,7 +28,8 @@ pub(crate) fn strip(data: &[u8]) -> Result<Stripped, Error> {
                 let block = &data[start..i];
                 let app = block.get(3..14).unwrap_or_default();
                 match label {
-                    0xF9 => out.extend_from_slice(block),
+                    // Exactly one sub-block of four bytes: anything longer hides data.
+                    0xF9 if block.len() == 8 => out.extend_from_slice(block),
                     // Only the loop counter is kept, never extra data in the block.
                     0xFF if (app == b"NETSCAPE2.0" || app == b"ANIMEXTS1.0")
                         && block.len() == 19 =>
