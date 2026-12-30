@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ExifRinse: third-party licenses</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 15px/1.6 system-ui, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px }
+pre { white-space: pre-wrap; font-size: 13px; padding: 16px; border: 1px solid #8884; border-radius: 8px }
+</style>
+</head>
+<body>
+<h1>Third-party licenses</h1>
+<p>ExifRinse is made with these open source projects. Thank you!</p>
+{{#each licenses}}
+<h2>{{name}}</h2>
+<ul>
+{{#each used_by}}
+<li>{{crate.name}} {{crate.version}}</li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>
