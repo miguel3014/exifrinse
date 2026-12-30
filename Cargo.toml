@@ -20,7 +20,7 @@ eframe = { version = "0.31", default-features = false, features = ["accesskit", 
 egui-phosphor = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 kamadak-exif = "0.6"
-moxcms = "0.8"
+moxcms = "0.9"
 rfd = "0.15"
 sys-locale = "0.3"
 
