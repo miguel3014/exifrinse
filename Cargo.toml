@@ -21,7 +21,7 @@ egui-phosphor = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 kamadak-exif = "0.6"
 moxcms = "0.8"
-rfd = "0.15"
+rfd = "0.18"
 sys-locale = "0.3"
 
 # Image decoding is too slow without optimisation, even in debug builds.
