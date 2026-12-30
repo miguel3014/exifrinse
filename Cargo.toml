@@ -1,0 +1,36 @@
+[package]
+name = "exifrinse"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Miguel Milán Isaac (apayuscs)"]
+description = "Remove EXIF, GPS and hidden metadata from photos. Offline desktop app."
+license = "Apache-2.0"
+repository = "https://github.com/miguel3014/exifrinse"
+readme = "README.md"
+keywords = ["exif", "metadata", "privacy", "photo", "gps"]
+categories = ["multimedia::images"]
+exclude = ["docs/", ".github/", "installer/"]
+
+[lib]
+name = "exifrinse"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["accesskit", "default_fonts", "glow", "persistence"] }
+egui-phosphor = "0.9"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+kamadak-exif = "0.6"
+moxcms = "0.8"
+rfd = "0.15"
+sys-locale = "0.3"
+
+# Image decoding is too slow without optimisation, even in debug builds.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[build-dependencies]
+winresource = "0.1.34"

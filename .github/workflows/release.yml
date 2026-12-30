@@ -1,0 +1,31 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the installer and publish the release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([\d.]+)"').Groups[1].Value
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $version" }
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test --release --locked
+      - run: choco install nsis -y --no-progress
+      - run: pwsh installer/build.ps1
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem dist | Select-Object -ExpandProperty FullName
+          gh release create $env:GITHUB_REF_NAME @files --title "ExifRinse $env:GITHUB_REF_NAME" --notes-file docs/release-notes.md --verify-tag
